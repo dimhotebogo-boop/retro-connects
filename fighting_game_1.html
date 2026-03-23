@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IRON FIST</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Rajdhani:wght@400;600;700&display=swap');
+  :root { --gold:#f39c12; --dark:#0a0a0a; --p1c:#3498db; --p2c:#e74c3c; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background:var(--dark); font-family:'Rajdhani',sans-serif;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    min-height:100vh; overflow:hidden; user-select:none;
+  }
+  /* ── MODE SELECT ── */
+  #mode-screen {
+    display:flex; flex-direction:column; align-items:center; gap:28px;
+    position:absolute; z-index:100;
+  }
+  #mode-screen h1 {
+    font-family:'Bebas Neue',cursive; font-size:96px; letter-spacing:12px;
+    color:#fff; text-shadow:0 0 40px rgba(255,80,0,0.6),0 0 80px rgba(255,0,0,0.2); line-height:1;
+  }
+  #mode-screen p { font-family:'Bebas Neue',cursive; font-size:20px; letter-spacing:6px; color:#555; }
+  .mode-btns { display:flex; gap:20px; }
+  .mode-btn {
+    font-family:'Bebas Neue',cursive; font-size:22px; letter-spacing:3px;
+    padding:14px 40px; border:2px solid #333; background:transparent; color:#888;
+    cursor:pointer; transition:all .2s; clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);
+  }
+  .mode-btn:hover { border-color:#fff; color:#fff; background:rgba(255,255,255,0.05); transform:translateY(-2px); }
+  .mode-btn.vs { border-color:var(--p1c); color:var(--p1c); }
+  .mode-btn.vs:hover { background:rgba(52,152,219,0.1); }
+  .mode-btn.cpu { border-color:var(--p2c); color:var(--p2c); }
+  .mode-btn.cpu:hover { background:rgba(231,76,60,0.1); }
+  .diff-btns { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+  .diff-btn {
+    font-family:'Bebas Neue',cursive; font-size:18px; letter-spacing:2px;
+    padding:10px 28px; border:2px solid #333; background:transparent; color:#666; cursor:pointer; transition:all .2s;
+  }
+  .diff-btn:hover,.diff-btn.active { color:#fff; border-color:var(--gold); background:rgba(243,156,18,0.1); }
+  #diff-label { font-family:'Bebas Neue',cursive; font-size:16px; letter-spacing:4px; color:#444; }
+  /* ── GAME ── */
+  #game-wrapper { position:relative; width:900px; display:none; }
+  #hud { display:flex; align-items:center; justify-content:space-between; padding:10px 0 8px; gap:16px; }
+  .fighter-hud { flex:1; }
+  .fighter-hud.right { text-align:right; }
+  .fighter-name { font-family:'Bebas Neue',cursive; font-size:22px; letter-spacing:3px; }
+  .fighter-hud .fighter-name { color:var(--p1c); text-shadow:0 0 12px var(--p1c); }
+  .fighter-hud.right .fighter-name { color:var(--p2c); text-shadow:0 0 12px var(--p2c); }
+  .tag { font-family:'Bebas Neue',cursive; font-size:11px; letter-spacing:2px; color:#444; margin-top:1px; }
+  .hp-bar-bg { height:18px; background:#222; border:2px solid #333; border-radius:2px; overflow:hidden; position:relative; margin-top:4px; }
+  .hp-bar { height:100%; transition:width .15s ease-out; position:relative; }
+  .fighter-hud .hp-bar { background:linear-gradient(90deg,#27ae60,#2ecc71); }
+  .fighter-hud.right .hp-bar { background:linear-gradient(90deg,#2ecc71,#27ae60); float:right; }
+  .hp-bar::after { content:''; position:absolute; top:0; left:0; right:0; height:40%; background:rgba(255,255,255,0.15); }
+  .hp-bar.critical { background:linear-gradient(90deg,#e74c3c,#c0392b)!important; }
+  .hp-bar.warning  { background:linear-gradient(90deg,#f39c12,#e67e22)!important; }
+  .hp-text { font-family:'Bebas Neue',cursive; font-size:13px; color:#888; margin-top:2px; }
+  #center-hud { display:flex; flex-direction:column; align-items:center; gap:4px; min-width:120px; }
+  #timer-box { font-family:'Bebas Neue',cursive; font-size:44px; color:#fff; line-height:1; text-shadow:0 0 20px rgba(255,255,255,0.4); letter-spacing:4px; }
+  #round-display { font-family:'Bebas Neue',cursive; font-size:14px; letter-spacing:3px; color:var(--gold); }
+  #arena-wrapper { position:relative; border:2px solid #1a1a1a; box-shadow:0 0 60px rgba(0,0,0,0.9),0 0 120px rgba(0,0,0,0.6); }
+  canvas { display:block; }
+  #announcer {
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-50%) scale(0);
+    font-family:'Bebas Neue',cursive; font-size:72px; color:#fff;
+    text-shadow:0 0 30px rgba(255,80,0,0.8),4px 4px 0 #000; letter-spacing:8px;
+    pointer-events:none; transition:transform .15s cubic-bezier(0.34,1.56,0.64,1),opacity .3s;
+    opacity:0; white-space:nowrap; z-index:10;
+  }
+  #announcer.show { transform:translate(-50%,-50%) scale(1); opacity:1; }
+  #controls { display:flex; justify-content:space-between; padding:10px 0 0; gap:20px; }
+  .ctrl-block { font-size:13px; color:#555; line-height:1.7; }
+  .ctrl-block span { color:#888; font-weight:600; }
+  .ctrl-title { font-family:'Bebas Neue',cursive; font-size:16px; letter-spacing:2px; margin-bottom:4px; }
+  .p1-ctrl .ctrl-title { color:var(--p1c); }
+  .p2-ctrl .ctrl-title { color:var(--p2c); }
+  .ctrl-center { text-align:center; color:#444; font-size:12px; }
+  .dmg-num {
+    position:absolute; font-family:'Bebas Neue',cursive; font-size:28px; color:#fff;
+    text-shadow:2px 2px 0 #000; pointer-events:none;
+    animation:floatUp .8s ease-out forwards; z-index:20;
+  }
+  @keyframes floatUp { 0%{opacity:1;transform:translateY(0) scale(1.2)} 100%{opacity:0;transform:translateY(-50px) scale(0.8)} }
+  #combo-display {
+    position:absolute; right:10px; bottom:50px; font-family:'Bebas Neue',cursive; font-size:36px;
+    color:var(--gold); text-shadow:0 0 15px var(--gold); pointer-events:none; opacity:0; transition:opacity .3s; z-index:10;
+  }
+  #ai-badge {
+    position:absolute; top:6px; right:8px; font-family:'Bebas Neue',cursive;
+    font-size:13px; letter-spacing:3px; color:#e74c3c; opacity:0.7; z-index:10; pointer-events:none;
+  }
+</style>
+</head>
+<body>
+
+<!-- MODE SELECT -->
+<div id="mode-screen">
+  <h1>IRON FIST</h1>
+  <p>Choose Your Battle</p>
+  <div class="mode-btns">
+    <button class="mode-btn vs" onclick="startGame('pvp')">&#9876; VS PLAYER</button>
+    <button class="mode-btn cpu" onclick="showDifficulty()">&#129302; VS COMPUTER</button>
+  </div>
+  <div id="diff-picker" style="display:none;flex-direction:column;align-items:center;gap:10px;">
+    <div id="diff-label">Select Difficulty</div>
+    <div class="diff-btns">
+      <button class="diff-btn active" onclick="selectDiff(this,'easy')">EASY</button>
+      <button class="diff-btn" onclick="selectDiff(this,'medium')">MEDIUM</button>
+      <button class="diff-btn" onclick="selectDiff(this,'hard')">HARD</button>
+      <button class="diff-btn" onclick="selectDiff(this,'brutal')">BRUTAL</button>
+    </div>
+    <button class="mode-btn cpu" style="margin-top:8px" onclick="startGame('cpu')">START FIGHT</button>
+  </div>
+</div>
+
+<!-- GAME -->
+<div id="game-wrapper">
+  <div id="hud">
+    <div class="fighter-hud">
+      <div class="fighter-name">MARCUS</div>
+      <div class="tag" id="p1-tag">PLAYER 1</div>
+      <div class="hp-bar-bg"><div class="hp-bar" id="hp1" style="width:100%"></div></div>
+      <div class="hp-text" id="hp1-txt">200 / 200</div>
+    </div>
+    <div id="center-hud">
+      <div id="round-display">ROUND 1</div>
+      <div id="timer-box">99</div>
+    </div>
+    <div class="fighter-hud right">
+      <div class="fighter-name">YUKI</div>
+      <div class="tag" id="p2-tag">PLAYER 2</div>
+      <div class="hp-bar-bg"><div class="hp-bar" id="hp2" style="width:100%"></div></div>
+      <div class="hp-text" id="hp2-txt">200 / 200</div>
+    </div>
+  </div>
+  <div id="arena-wrapper">
+    <canvas id="canvas" width="900" height="420"></canvas>
+    <div id="announcer">FIGHT!</div>
+    <div id="combo-display"></div>
+    <div id="ai-badge"></div>
+  </div>
+  <div id="controls">
+    <div class="ctrl-block p1-ctrl">
+      <div class="ctrl-title">Player 1</div>
+      <span>A / D</span> — Move<br>
+      <span>W</span> — Jump<br>
+      <span>F</span> — Punch &nbsp;<span>G</span> — Kick<br>
+      <span>R</span> — Heavy &nbsp;<span>E</span> — Block
+    </div>
+    <div class="ctrl-block ctrl-center">
+      <div style="color:#333;font-size:18px;margin-top:8px">&#9876;</div>
+      <div style="margin-top:4px;color:#333">
+        <span style="color:#555">ENTER</span> — Restart<br>
+        <span style="color:#555">ESC</span> — Menu
+      </div>
+    </div>
+    <div class="ctrl-block p2-ctrl" style="text-align:right" id="p2-controls">
+      <div class="ctrl-title">Player 2</div>
+      <span>&#8592; / &#8594;</span> — Move<br>
+      <span>&#8593;</span> — Jump<br>
+      <span>L</span> — Punch &nbsp;<span>;</span> — Kick<br>
+      <span>P</span> — Heavy &nbsp;<span>O</span> — Block
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height, GROUND = H - 60;
+
+const COLORS = {
+  p1:{body:'#3a7bd5',skin:'#e8c49a',hair:'#1a1a1a',pants:'#1a3a6e',shoes:'#111'},
+  p2:{body:'#c0392b',skin:'#f0c5a0',hair:'#2c1810',pants:'#5a1010',shoes:'#111'},
+};
+
+// Difficulty presets
+const DIFF = {
+  easy:   {reactMs:700, aggression:0.30, blockChance:0.05, jumpChance:0.005, mistakeRate:0.50},
+  medium: {reactMs:380, aggression:0.55, blockChance:0.15, jumpChance:0.012, mistakeRate:0.22},
+  hard:   {reactMs:180, aggression:0.78, blockChance:0.32, jumpChance:0.022, mistakeRate:0.06},
+  brutal: {reactMs:55,  aggression:0.96, blockChance:0.58, jumpChance:0.035, mistakeRate:0.01},
+};
+
+let gameMode='pvp', cpuDiff='medium';
+let gameState='menu';
+let timerSeconds=99, timerInterval=null;
+let combo1=0, combo2=0, lastHitTime=0;
+let globalParticles=[];
+const keys={};
+
+// ════════════════════════════════════════════
+//  FIGHTER
+// ════════════════════════════════════════════
+class Fighter {
+  constructor(x,dir,colors,name){
+    this.x=x; this.y=GROUND; this.w=50; this.h=90;
+    this.vy=0; this.vx=0; this.speed=4;
+    this.dir=dir; this.colors=colors; this.name=name;
+    this.hp=200; this.maxHp=200;
+    this.state='idle'; this.stateTimer=0;
+    this.isOnGround=true; this.hitbox=null; this.blocking=false;
+    this.invincible=0; this.frame=0; this.walkCycle=0;
+    this.particles=[]; this.shakeX=0;
+    this.facingRight=dir===1;
+  }
+  get cx(){return this.x+this.w/2;}
+
+  update(other){
+    if(!this.isOnGround) this.vy+=0.7;
+    this.y+=this.vy; this.x+=this.vx*0.85; this.vx*=0.75;
+    if(this.y>=GROUND){this.y=GROUND;this.vy=0;this.isOnGround=true;if(this.state==='jump')this.state='idle';}
+    this.x=Math.max(20,Math.min(W-this.w-20,this.x));
+    if(this.stateTimer>0){
+      this.stateTimer--;
+      if(this.stateTimer===0&&['punch','kick','heavy','hurt'].includes(this.state)){this.state='idle';this.hitbox=null;}
+    }
+    if(this.invincible>0) this.invincible--;
+    if(['idle','walk'].includes(this.state)){this.facingRight=other.x>this.x;this.dir=this.facingRight?1:-1;}
+    if(this.state==='walk') this.walkCycle+=0.25;
+    this.particles=this.particles.filter(p=>p.life>0);
+    this.particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=0.3;p.life--;p.alpha=p.life/p.maxLife;});
+    this.shakeX*=0.7;
+    this.frame++;
+  }
+
+  jump(){
+    if(this.isOnGround&&!['hurt','ko'].includes(this.state)){
+      this.vy=-17;this.isOnGround=false;this.state='jump';
+    }
+  }
+
+  move(dx){
+    if(['punch','kick','heavy','hurt','ko'].includes(this.state))return;
+    this.x+=dx*this.speed;
+    if(this.isOnGround)this.state=dx!==0?'walk':'idle';
+  }
+
+  attack(type){
+    if(['punch','kick','heavy','hurt','ko','block'].includes(this.state))return;
+    const A={
+      punch:{dur:20,dmg:10,range:75,launch:3,kb:4,ox:30,oy:30},
+      kick: {dur:28,dmg:16,range:90,launch:4,kb:6,ox:35,oy:50},
+      heavy:{dur:40,dmg:28,range:70,launch:10,kb:8,ox:20,oy:20},
+    }[type];
+    this.state=type; this.stateTimer=A.dur;
+    const hx=this.facingRight?this.cx+A.ox-30:this.cx-A.ox-A.range+30;
+    this.hitbox={x:hx,y:this.y+A.oy,w:A.range,h:30,dmg:A.dmg,launch:A.launch,kb:A.kb,type,
+      active:true,activeFrames:[Math.floor(A.dur*0.3),Math.floor(A.dur*0.7)]};
+  }
+
+  block(on){
+    if(['punch','kick','heavy','hurt','ko'].includes(this.state)&&!this.blocking)return;
+    this.blocking=on;
+    if(on&&this.isOnGround)this.state='block';
+    else if(!on&&this.state==='block')this.state='idle';
+  }
+
+  takeHit(dmg,launch,kb,attackerFacingRight){
+    if(this.invincible>0||this.state==='ko')return 0;
+    let actual=dmg;
+    if(this.blocking){
+      actual=Math.floor(dmg*0.15);
+      this.vx=attackerFacingRight?-kb*0.5:kb*0.5;
+      this.shakeX=6;spawnParticles(this.cx,this.y+40,'#aaa',6);return actual;
+    }
+    this.hp=Math.max(0,this.hp-actual);
+    this.vx=attackerFacingRight?-kb:kb;
+    if(launch>2){this.vy=-launch;this.isOnGround=false;}
+    this.state=this.hp<=0?'ko':'hurt';
+    this.stateTimer=this.hp<=0?999:30;
+    this.invincible=20;this.shakeX=10;
+    spawnParticles(this.cx,this.y+40,'#ff4444',12);
+    return actual;
+  }
+
+  draw(){
+    const sx=this.x+this.shakeX*(Math.random()-0.5)*2;
+    const c=this.colors;
+    ctx.save();
+    ctx.translate(sx+this.w/2,this.y);
+    if(!this.facingRight)ctx.scale(-1,1);
+    const bob=this.state==='idle'?Math.sin(this.frame*0.06)*2:0;
+    const wb=this.state==='walk'?Math.sin(this.walkCycle*2)*4:0;
+    const tb=bob+wb;
+    ctx.fillStyle='rgba(0,0,0,0.4)';
+    ctx.beginPath();ctx.ellipse(0,this.h-tb+5,28,8,0,0,Math.PI*2);ctx.fill();
+    if(this.state==='ko'){
+      ctx.save();ctx.translate(-this.w/2,this.h-20);ctx.rotate(Math.PI/2);
+      ctx.fillStyle=c.body;ctx.fillRect(-this.h/2,-12,this.h*0.7,24);
+      ctx.fillStyle=c.skin;ctx.beginPath();ctx.arc(this.h*0.15,0,16,0,Math.PI*2);ctx.fill();
+      ctx.restore();
+    } else { this._draw(c,tb); }
+    ctx.restore();
+    this.particles.forEach(p=>{
+      ctx.save();ctx.globalAlpha=p.alpha;ctx.fillStyle=p.color;
+      ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();ctx.restore();
+    });
+  }
+
+  _draw(c,bob){
+    const h=this.h,off=-h+bob;
+    const ls=this.state==='walk'?Math.sin(this.walkCycle)*12:0;
+    const isB=this.blocking,isH=this.state==='hurt';
+    ctx.fillStyle=c.pants;
+    ctx.save();ctx.translate(-8,off+h-50);ctx.rotate(-ls*Math.PI/180);
+    ctx.fillRect(-6,0,12,40);ctx.fillStyle=c.shoes;ctx.fillRect(-6,38,16,10);ctx.restore();
+    ctx.fillStyle=c.pants;
+    ctx.save();ctx.translate(8,off+h-50);ctx.rotate(ls*Math.PI/180);
+    ctx.fillRect(-6,0,12,40);ctx.fillStyle=c.shoes;ctx.fillRect(-6,38,16,10);ctx.restore();
+    if(this.state==='kick'){
+      ctx.fillStyle=c.pants;ctx.save();ctx.translate(8,off+h-50);ctx.rotate(-40*Math.PI/180);
+      ctx.fillRect(-6,0,12,50);ctx.fillStyle=c.shoes;ctx.fillRect(-6,44,20,12);ctx.restore();
+    }
+    const ty=off+h-80;
+    ctx.fillStyle=c.body;ctx.beginPath();ctx.roundRect(-18,ty,36,42,4);ctx.fill();
+    if(isB){
+      ctx.fillStyle=c.skin;ctx.fillRect(-22,ty-5,10,30);ctx.fillRect(12,ty-5,10,30);
+    } else if(this.state==='punch'){
+      ctx.fillStyle=c.skin;ctx.fillRect(-20,ty+5,10,25);ctx.fillRect(12,ty-5,28,10);
+    } else if(this.state==='heavy'){
+      ctx.fillStyle=c.skin;ctx.fillRect(-22,ty-30,10,35);ctx.fillRect(12,ty-30,10,35);ctx.fillRect(-5,ty-30,20,60);
+    } else if(isH){
+      ctx.fillStyle=c.skin;
+      ctx.save();ctx.translate(-20,ty+5);ctx.rotate(0.5);ctx.fillRect(0,0,10,25);ctx.restore();
+      ctx.save();ctx.translate(20,ty+5);ctx.rotate(-0.5);ctx.fillRect(0,0,10,25);ctx.restore();
+    } else {
+      const as=this.state==='walk'?Math.sin(this.walkCycle)*8:0;
+      ctx.fillStyle=c.skin;
+      ctx.save();ctx.translate(-20,ty+5);ctx.rotate(as*Math.PI/180);ctx.fillRect(0,0,10,28);ctx.restore();
+      ctx.save();ctx.translate(12,ty+5);ctx.rotate(-as*Math.PI/180);ctx.fillRect(0,0,10,28);ctx.restore();
+    }
+    const hy=off+h-105;
+    ctx.fillStyle=c.skin;ctx.fillRect(-6,ty-10,12,15);
+    ctx.fillStyle=c.skin;ctx.beginPath();ctx.roundRect(-15,hy,30,30,[10,10,4,4]);ctx.fill();
+    ctx.fillStyle=c.hair;ctx.beginPath();ctx.roundRect(-15,hy,30,14,[10,10,0,0]);ctx.fill();
+    ctx.fillStyle=isH?'#ff6666':'#fff';ctx.fillRect(-10,hy+12,7,5);ctx.fillRect(3,hy+12,7,5);
+    ctx.fillStyle='#111';ctx.fillRect(-8,hy+13,4,3);ctx.fillRect(5,hy+13,4,3);
+    if(isH){ctx.strokeStyle='#111';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,hy+22,6,0,Math.PI);ctx.stroke();}
+    else if(isB){ctx.fillStyle='#444';ctx.fillRect(-5,hy+20,10,3);}
+  }
+}
+
+// ════════════════════════════════════════════
+//  AI BRAIN
+// ════════════════════════════════════════════
+class AIBrain {
+  constructor(fighter,opponent,difficulty){
+    this.f=fighter; this.opp=opponent;
+    this.d=DIFF[difficulty]; this.difficulty=difficulty;
+    this.pendingAction=null; this.pendingAt=0;
+    this.decisionCooldown=0;
+    this.aggressionTimer=0; this.retreatTimer=0;
+    this.comboSeq=[]; this.comboIdx=0;
+  }
+
+  update(){
+    if(['ko','hurt'].includes(this.f.state)) return;
+    if(gameState!=='fight') return;
+    const f=this.f,opp=this.opp,d=this.d;
+    const dist=Math.abs(f.cx-opp.cx);
+    const now=Date.now();
+
+    // Execute delayed action
+    if(this.pendingAction&&now>=this.pendingAt){
+      const act=this.pendingAction; this.pendingAction=null;
+      this._exec(act); return;
+    }
+    if(this.pendingAction) return;
+    if(this.decisionCooldown>0){this.decisionCooldown--;return;}
+
+    const oppAtk=['punch','kick','heavy'].includes(opp.state);
+    const close=dist<110;
+
+    // ─ BLOCK when opponent attacks close
+    if(oppAtk&&close&&Math.random()<d.blockChance*3){
+      this._queue({type:'block',on:true},d.reactMs*0.5);
+      this.decisionCooldown=15; return;
+    } else if(!oppAtk&&f.blocking){f.block(false);}
+
+    // ─ COMBO continuation
+    if(this.aggressionTimer>0){
+      this.aggressionTimer--;
+      if(this.comboIdx<this.comboSeq.length&&dist<120){
+        const atk=this.comboSeq[this.comboIdx++];
+        this._queue({type:'attack',attack:atk},d.reactMs);
+        this.decisionCooldown=atk==='heavy'?18:10; return;
+      }
+    }
+
+    // ─ MISTAKE (makes easy/medium beatable)
+    if(Math.random()<d.mistakeRate){
+      if(Math.random()<0.5) this._queue({type:'move',dx:Math.random()>0.5?1:-1},50);
+      this.decisionCooldown=22; return;
+    }
+
+    const hpR=f.hp/f.maxHp;
+    const isAggressive=Math.random()<d.aggression;
+
+    if(isAggressive){
+      if(dist>160){
+        this._queue({type:'move',dx:opp.cx>f.cx?1:-1},d.reactMs*0.3);
+        this.decisionCooldown=5;
+      } else if(dist>100){
+        if(Math.random()<d.jumpChance*5){this._queue({type:'jump'},d.reactMs);}
+        else{this._queue({type:'move',dx:opp.cx>f.cx?1:-1},d.reactMs*0.3);}
+        this.decisionCooldown=8;
+      } else {
+        let atk;
+        if(hpR<0.3&&Math.random()<0.5){atk='heavy';}
+        else if(!opp.isOnGround){atk='punch';}
+        else{const r=Math.random();atk=r<0.45?'punch':r<0.75?'kick':'heavy';}
+        if((this.difficulty==='hard'||this.difficulty==='brutal')&&Math.random()<0.55){
+          this.comboSeq=this._combo(atk);this.comboIdx=0;this.aggressionTimer=60;
+        }
+        this._queue({type:'attack',attack:atk},d.reactMs);
+        this.decisionCooldown=12;
+      }
+    } else {
+      // FOOTWORK / DEFENSE
+      if(this.retreatTimer>0){
+        this.retreatTimer--;
+        this._queue({type:'move',dx:opp.cx>f.cx?-1:1},30);
+        this.decisionCooldown=6;
+      } else if(dist<80&&hpR>0.4){
+        this.retreatTimer=15;
+        this._queue({type:'move',dx:opp.cx>f.cx?-1:1},d.reactMs);
+        this.decisionCooldown=8;
+      } else if(oppAtk&&dist<130){
+        this._queue({type:'block',on:true},d.reactMs*0.6);
+        this.decisionCooldown=20;
+      } else {
+        const dx=Math.random()<0.5?(opp.cx>f.cx?1:-1):(Math.random()>0.5?1:-1);
+        this._queue({type:'move',dx},80);
+        this.decisionCooldown=12;
+      }
+    }
+    if(Math.random()<d.jumpChance&&f.isOnGround){this._queue({type:'jump'},d.reactMs);}
+  }
+
+  _combo(start){
+    const c={punch:['punch','punch','kick'],kick:['kick','punch','heavy'],heavy:['heavy','punch']};
+    const base=c[start]||['punch'];
+    return this.difficulty==='brutal'?[...base,'punch']:base.slice(0,this.difficulty==='hard'?3:2);
+  }
+  _queue(action,delayMs){this.pendingAction=action;this.pendingAt=Date.now()+Math.max(16,delayMs);}
+  _exec(act){
+    const f=this.f;
+    if(act.type==='move'){f.block(false);f.move(act.dx);}
+    if(act.type==='jump'){f.block(false);f.jump();}
+    if(act.type==='attack'){f.block(false);f.attack(act.attack);}
+    if(act.type==='block'){f.block(act.on);}
+  }
+}
+
+// ════════════════════════════════════════════
+//  PARTICLES
+// ════════════════════════════════════════════
+function spawnParticles(x,y,color,count){
+  for(let i=0;i<count;i++){
+    const a=Math.random()*Math.PI*2,s=Math.random()*6+2;
+    globalParticles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-3,color,r:Math.random()*4+2,life:30,maxLife:30,alpha:1});
+  }
+}
+
+// ════════════════════════════════════════════
+//  BACKGROUND
+// ════════════════════════════════════════════
+function drawBG(){
+  const sky=ctx.createLinearGradient(0,0,0,GROUND);
+  sky.addColorStop(0,'#0d0d1a');sky.addColorStop(1,'#1a0a0a');
+  ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#0f0f18';
+  for(let i=0;i<20;i++){const bw=30+(i*47)%50,bh=40+(i*31)%100,bx=(i*50)%(W+20)-10;ctx.fillRect(bx,GROUND-bh,bw,bh);}
+  ctx.fillStyle='rgba(255,220,100,0.3)';
+  for(let i=0;i<40;i++){if((i*7+Math.floor(Date.now()/2000))%5!==0)ctx.fillRect(30+(i*43)%(W-60),GROUND-100+(i*17)%80,4,5);}
+  const ng=ctx.createLinearGradient(0,GROUND-5,W,GROUND-5);
+  ng.addColorStop(0,'rgba(52,152,219,0.6)');ng.addColorStop(0.5,'rgba(231,76,60,0.6)');ng.addColorStop(1,'rgba(52,152,219,0.6)');
+  ctx.fillStyle=ng;ctx.fillRect(0,GROUND-3,W,3);
+  const gg=ctx.createLinearGradient(0,GROUND,0,H);
+  gg.addColorStop(0,'#1a1a1a');gg.addColorStop(1,'#0a0a0a');
+  ctx.fillStyle=gg;ctx.fillRect(0,GROUND,W,H-GROUND);
+  ctx.fillStyle='rgba(255,255,255,0.03)';
+  for(let i=0;i<W;i+=80)ctx.fillRect(i,GROUND+2,40,H-GROUND-2);
+}
+
+// ════════════════════════════════════════════
+//  HUD
+// ════════════════════════════════════════════
+function updateHUD(){
+  const h1=p1.hp/p1.maxHp*100,h2=p2.hp/p2.maxHp*100;
+  document.getElementById('hp1').style.width=h1+'%';
+  document.getElementById('hp2').style.width=h2+'%';
+  document.getElementById('hp1-txt').textContent=p1.hp+' / '+p1.maxHp;
+  document.getElementById('hp2-txt').textContent=p2.hp+' / '+p2.maxHp;
+  document.getElementById('hp1').className='hp-bar'+(h1<25?' critical':h1<50?' warning':'');
+  document.getElementById('hp2').className='hp-bar'+(h2<25?' critical':h2<50?' warning':'');
+}
+
+function announce(text,dur){
+  dur=dur||1200;
+  const el=document.getElementById('announcer');
+  el.textContent=text;el.classList.add('show');
+  clearTimeout(announce._t);
+  announce._t=setTimeout(function(){el.classList.remove('show');},dur);
+}
+
+function showCombo(n,isP1){
+  const el=document.getElementById('combo-display');
+  el.textContent=n+' HIT COMBO!';
+  el.style.color=isP1?'#3498db':'#e74c3c';
+  el.style.opacity='1';
+  clearTimeout(showCombo._t);
+  showCombo._t=setTimeout(function(){el.style.opacity='0';},1500);
+}
+
+// ════════════════════════════════════════════
+//  COLLISION
+// ════════════════════════════════════════════
+function checkHit(attacker,defender){
+  const hb=attacker.hitbox;
+  if(!hb||!hb.active)return;
+  const total={punch:20,kick:28,heavy:40}[attacker.state]||20;
+  const elapsed=total-attacker.stateTimer;
+  if(elapsed<hb.activeFrames[0]||elapsed>hb.activeFrames[1])return;
+  const dx=Math.max(hb.x,defender.x)-Math.min(hb.x+hb.w,defender.x+defender.w);
+  const dy=Math.max(hb.y,defender.y)-Math.min(hb.y+hb.h,defender.y+defender.h);
+  if(dx<0&&dy<0){
+    const actual=defender.takeHit(hb.dmg,hb.launch,hb.kb,attacker.facingRight);
+    hb.active=false;
+    if(actual>0){
+      spawnDmgNum(defender.cx,defender.y+20,actual,hb.type);
+      const now=Date.now(),isP1=(attacker===p1);
+      if(now-lastHitTime<1800){
+        if(isP1){combo1++;if(combo1>=3)showCombo(combo1,true);}
+        else{combo2++;if(combo2>=3)showCombo(combo2,false);}
+      } else {combo1=isP1?1:0;combo2=isP1?0:1;}
+      lastHitTime=now;
+    }
+  }
+}
+
+function spawnDmgNum(x,y,val,type){
+  const colors={punch:'#fff',kick:'#f39c12',heavy:'#e74c3c'};
+  const el=document.createElement('div');
+  el.className='dmg-num';el.textContent=val;
+  el.style.color=colors[type]||'#fff';
+  el.style.left=x+'px';el.style.top=(y+10)+'px';
+  document.getElementById('arena-wrapper').appendChild(el);
+  setTimeout(function(){el.remove();},800);
+}
+
+// ════════════════════════════════════════════
+//  TIMER / ROUND
+// ════════════════════════════════════════════
+function startTimer(){
+  clearInterval(timerInterval);timerSeconds=99;
+  timerInterval=setInterval(function(){
+    if(gameState!=='fight')return;
+    timerSeconds--;
+    document.getElementById('timer-box').textContent=timerSeconds;
+    if(timerSeconds<=0){clearInterval(timerInterval);endRound('timeout');}
+  },1000);
+}
+
+function endRound(reason){
+  gameState='ko';clearInterval(timerInterval);
+  const winner=reason==='timeout'?(p1.hp>=p2.hp?'MARCUS':'YUKI'):(p1.hp<=0?'YUKI':'MARCUS');
+  announce(reason==='timeout'?'TIME!':'K.O.!',800);
+  setTimeout(function(){announce(winner+' WINS!',2000);},1000);
+}
+
+// ════════════════════════════════════════════
+//  INPUT
+// ════════════════════════════════════════════
+document.addEventListener('keydown',function(e){
+  keys[e.code]=true;
+  if(e.code==='Escape'){showMenu();return;}
+  if(e.code==='Enter'&&gameState!=='fight'){resetGame();return;}
+  if(gameState!=='fight')return;
+  if(e.code==='KeyF')p1.attack('punch');
+  if(e.code==='KeyG')p1.attack('kick');
+  if(e.code==='KeyR')p1.attack('heavy');
+  if(e.code==='KeyW')p1.jump();
+  if(gameMode==='pvp'){
+    if(e.code==='KeyL')p2.attack('punch');
+    if(e.code==='Semicolon')p2.attack('kick');
+    if(e.code==='KeyP')p2.attack('heavy');
+    if(e.code==='ArrowUp'){e.preventDefault();p2.jump();}
+  }
+});
+document.addEventListener('keyup',function(e){keys[e.code]=false;});
+
+function processInput(){
+  if(gameState!=='fight')return;
+  p1.block(keys['KeyE']);
+  if(!p1.blocking){const dx=(keys['KeyD']?1:0)-(keys['KeyA']?1:0);p1.move(dx);}
+  if(gameMode==='pvp'){
+    p2.block(keys['KeyO']);
+    if(!p2.blocking){const dx=(keys['ArrowRight']?1:0)-(keys['ArrowLeft']?1:0);p2.move(dx);}
+  }
+}
+
+// ════════════════════════════════════════════
+//  MENU
+// ════════════════════════════════════════════
+function showMenu(){
+  clearInterval(timerInterval);gameState='menu';
+  document.getElementById('mode-screen').style.display='flex';
+  document.getElementById('game-wrapper').style.display='none';
+  document.getElementById('diff-picker').style.display='none';
+}
+
+function showDifficulty(){
+  document.getElementById('diff-picker').style.display='flex';
+}
+
+function selectDiff(btn,diff){
+  cpuDiff=diff;
+  document.querySelectorAll('.diff-btn').forEach(function(b){b.classList.remove('active');});
+  btn.classList.add('active');
+}
+
+function startGame(mode){
+  gameMode=mode;
+  document.getElementById('mode-screen').style.display='none';
+  document.getElementById('game-wrapper').style.display='block';
+  const p2tag=document.getElementById('p2-tag');
+  const aiBadge=document.getElementById('ai-badge');
+  const p2ctrl=document.getElementById('p2-controls');
+  if(mode==='cpu'){
+    p2tag.textContent='CPU · '+cpuDiff.toUpperCase();
+    aiBadge.textContent='AI · '+cpuDiff.toUpperCase();
+    p2ctrl.innerHTML='<div class="ctrl-title" style="color:var(--p2c)">Computer AI</div>'
+      +'<span style="color:#888">Difficulty:</span> <span style="color:#fff">'+cpuDiff.charAt(0).toUpperCase()+cpuDiff.slice(1)+'</span><br>'
+      +'<span style="color:#555">Fight the AI!</span><br>'
+      +'<span style="color:#333;font-size:11px">ESC to return to menu</span>';
+  } else {
+    p2tag.textContent='PLAYER 2';
+    aiBadge.textContent='';
+    p2ctrl.innerHTML='<div class="ctrl-title">Player 2</div>'
+      +'<span>&#8592; / &#8594;</span> &#8212; Move<br><span>&#8593;</span> &#8212; Jump<br>'
+      +'<span>L</span> &#8212; Punch &nbsp;<span>;</span> &#8212; Kick<br>'
+      +'<span>P</span> &#8212; Heavy &nbsp;<span>O</span> &#8212; Block';
+  }
+  resetGame();
+}
+
+let p1,p2,ai=null;
+
+function resetGame(){
+  clearInterval(timerInterval);
+  p1=new Fighter(150,1,COLORS.p1,'MARCUS');
+  p2=new Fighter(680,-1,COLORS.p2,'YUKI');
+  ai=gameMode==='cpu'?new AIBrain(p2,p1,cpuDiff):null;
+  gameState='fight';globalParticles=[];combo1=0;combo2=0;
+  document.getElementById('combo-display').style.opacity='0';
+  document.getElementById('announcer').classList.remove('show');
+  startTimer();
+  setTimeout(function(){announce('FIGHT!',1000);},300);
+}
+
+// ════════════════════════════════════════════
+//  MAIN LOOP
+// ════════════════════════════════════════════
+function loop(){
+  requestAnimationFrame(loop);
+  if(gameState==='menu')return;
+  processInput();
+  if(gameState==='fight'){
+    if(ai)ai.update();
+    p1.update(p2);p2.update(p1);
+    checkHit(p1,p2);checkHit(p2,p1);
+    if((p1.hp<=0||p2.hp<=0)&&gameState==='fight')endRound('ko');
+  }
+  globalParticles=globalParticles.filter(function(p){return p.life>0;});
+  globalParticles.forEach(function(p){p.x+=p.vx;p.y+=p.vy;p.vy+=0.4;p.life--;p.alpha=p.life/p.maxLife;});
+  ctx.clearRect(0,0,W,H);
+  drawBG();
+  globalParticles.forEach(function(p){
+    ctx.save();ctx.globalAlpha=p.alpha;ctx.fillStyle=p.color;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();ctx.restore();
+  });
+  p1.draw();p2.draw();
+  updateHUD();
+  ctx.save();ctx.globalAlpha=0.06;ctx.scale(1,-0.3);
+  ctx.translate(0,-(GROUND*2+30)/0.3*0.3);
+  p1.draw();p2.draw();
+  ctx.restore();
+}
+
+showMenu();
+loop();
+</script>
+</body>
+</html>
